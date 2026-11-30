@@ -159,7 +159,7 @@ private:
         const bool reallocates = grows && size() == intervals_.capacity();
         if (!nothrow_shift || (reallocates && !nothrow_relocate)) {
             // shifting in-place or relocating via a custom allocator's construct could throw,
-            // so build a new vector by copying from intervals_ and swap only after it succeeds
+            // so build a new vector by copying from intervals and swap only after it succeeds
             container_type result(get_allocator());
             const auto retained = size() - static_cast<size_type>(removed);
             if (retained > result.max_size() || pieces.size() > result.max_size() - retained)
@@ -497,7 +497,7 @@ public:
         return insert_one(std::move(value));
     }
 
-    // sort only the incoming batch and merge it into intervals_
+    // sort only the incoming batch and merge it into intervals
     template <std::input_iterator InputIt, std::sentinel_for<InputIt> Sentinel>
         requires std::convertible_to<std::iter_reference_t<InputIt>, interval_type>
     constexpr void insert(InputIt first, Sentinel last) {

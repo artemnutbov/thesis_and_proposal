@@ -62,7 +62,7 @@ concept has_distance = requires(const T& lo, const T& hi) {
 
 }  // namespace interval_detail
 
-// Half-open interval [lower(), upper()), invariant: m_min <= m_max(no NaN bounds)
+// Half-open interval [lower(), upper()), invariant: lower_ <= upper_(no NaN bounds)
 // All empty intervals compare equal and sort first while still keeping their bounds
 // Nonempty intervals sort by lower, then upper
 //
@@ -359,7 +359,36 @@ struct tuple_size<::interval<T>> : integral_constant<size_t, 2> {};
 template <size_t I, typename T>
     requires(I < 2)
 struct tuple_element<I, ::interval<T>> {
-    // const so structured bindings can't mutate bounds and break m_min <= m_max
+    // const so structured bindings can't mutate bounds and break lower_ <= upper_
     using type = const T;
 };
+
+template <typename T>
+    requires(is_default_constructible_v<hash<T>> &&
+             is_invocable_r_v<size_t, const hash<T>&, const T&>)
+struct hash<::interval<T>> {
+    [[nodiscard]] size_t operator()(const ::interval<T>& value) const
+        noexcept(noexcept(value.empty()) && noexcept(hash<T>{}) &&
+                 is_nothrow_invocable_r_v<size_t, const hash<T>&, const T&>) {
+        if (value.empty()) return 0;  // all empty intervals have same hash
+
+        const hash<T> hash_endpoint{};
+        const size_t lo = hash_endpoint(value.lower());
+        const size_t hi = hash_endpoint(value.upper());
+        // mix the seeded lower hash before combining it with the upper hash
+        // so zero hashes do not stay
+        const auto mixed_lower = mix(lo + 0x9e3779b97f4a7c15ULL);
+        return static_cast<size_t>(mix(mixed_lower ^ hi));
+    }
+
+private:
+    // used SplitMix64 for mixing
+    // from: https://github.com/Quuxplusone/Xoshiro256ss/blob/main/splitmix64.h
+    static constexpr uint_least64_t mix(uint_least64_t bits) noexcept {
+        bits = (bits ^ (bits >> 30)) * 0xbf58476d1ce4e5b9ULL;
+        bits = (bits ^ (bits >> 27)) * 0x94d049bb133111ebULL;
+        return bits ^ (bits >> 31);
+    }
+};
+
 }  // namespace std
